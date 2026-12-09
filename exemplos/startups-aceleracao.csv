@@ -1,0 +1,29 @@
+﻿nome,Receita mensal (R$ mil),Crescimento mensal (%),Custo de aquisição de cliente (R$),Cancelamento mensal (%),Maturidade tecnológica (TRL),Impacto social (0-10)
+#tipo,beneficio,beneficio,custo,custo,beneficio,beneficio
+#peso,3,2,2,2,1.5,1
+#min,0,0,50,0,1,0
+#max,500,30,1500,15,9,10
+#classes,Acelerar agora,Acelerar com mentoria,Acompanhar,Não selecionar
+#limite:p1,250,15,500,4,7,7
+#limite:p2,120,8,800,7,5,5
+#limite:p3,40,3,1100,10,3,3
+#central:p1,380,22,300,2,8,8.5
+#central:p2,180,11,650,5.5,6,6
+#central:p3,80,5,950,8.5,4,4
+#central:p4,20,1.5,1300,12,2,2
+Jangada Pagamentos,420,18,280,2.1,8,6
+Caatinga Agro,310,12,450,3.5,7,9
+Frevo Educação,95,26,380,4.2,6,10
+Ponte Logística,360,4,900,8.5,8,3
+Coqueiral Saúde,150,14,520,3.9,7,8
+Maracatu Games,60,21,1200,11,5,4
+Recife Antigo Turismo,45,6,700,9.5,4,6
+Sertão Solar,210,9,610,5,6,9
+Bacamarte Segurança,280,7,820,6,7,2
+Capibaribe Água,30,2.5,1350,13,3,9
+Olinda Moda Circular,75,11,560,6.8,4,8
+Manguezal Biotech,15,28,1400,2.5,4,10
+Baobá Crédito,190,16,480,7.5,6,5
+Boa Viagem Imóveis,480,1.5,1450,4.5,5,1
+Ciranda Mobilidade,120,8,800,7,5,5
+Pajeú Laticínios,55,3,1050,12.5,2,4

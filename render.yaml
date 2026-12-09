@@ -1,0 +1,17 @@
+# Blueprint do Render para o backend (Dashboard > New > Blueprint, apontando para este repositório).
+services:
+  - type: web
+    name: multimoora-sort-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.1
+      - key: CORS_ORIGINS
+        value: https://multimoora-sort.vercel.app,http://localhost:3000
+      - key: CORS_ORIGIN_REGEX
+        value: https://multimoora-sort-.*\.vercel\.app
