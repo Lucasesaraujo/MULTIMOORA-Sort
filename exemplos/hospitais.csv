@@ -1,0 +1,15 @@
+nome,Segurança do paciente,Disponibilidade de leitos,Qualidade da equipe
+#tipo,beneficio,beneficio,beneficio
+#peso,0.4,0.3,0.3
+#min,0,0,0
+#max,100,100,100
+#classes,Alta qualidade,Média qualidade,Baixa qualidade
+#limite:p1,70,70,70
+#limite:p2,40,40,40
+#central:p1,85,85,85
+#central:p2,55,55,55
+#central:p3,25,25,25
+H1,85,80,90
+H2,95,15,95
+H3,60,65,50
+H4,45,30,40
