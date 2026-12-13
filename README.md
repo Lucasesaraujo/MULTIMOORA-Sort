@@ -12,6 +12,7 @@ Trabalho da disciplina **CIN0192 Sistemas de Apoio à Decisão** (CIn-UFPE, Prof
 | --- | --- |
 | Aplicação | <https://multimoora-sort.vercel.app> |
 | API e documentação interativa | <https://multimoora-sort-api.onrender.com/docs> |
+| Vídeo demonstrativo | <https://www.youtube.com/watch?v=cj0zP-qk25U> |
 
 A API roda no plano gratuito do Render, que dorme após 15 minutos sem uso. Por isso, o primeiro acesso pode levar cerca de um minuto, enquanto o servidor acorda.
 
