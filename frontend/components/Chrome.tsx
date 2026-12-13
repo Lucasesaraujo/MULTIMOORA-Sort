@@ -29,11 +29,16 @@ function Theme() {
   const [mode, setMode] = useState<Mode>("auto");
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     try { const m = JSON.parse(localStorage.getItem("mmsort-theme") || '"auto"'); if (m in TH) setMode(m); } catch { /* padrão */ }
     const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setOpen(false); btnRef.current?.focus(); }
+    };
     document.addEventListener("click", close);
-    return () => document.removeEventListener("click", close);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("click", close); document.removeEventListener("keydown", onKey); };
   }, []);
   const pick = (m: Mode) => {
     setMode(m); setOpen(false);
@@ -42,7 +47,7 @@ function Theme() {
   };
   return (
     <div className={`theme${open ? " open" : ""}`} id="theme" ref={ref}>
-      <button id="theme-b" aria-haspopup="true" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>
+      <button id="theme-b" ref={btnRef} aria-haspopup="true" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>
         <svg className="ic"><use href={"#" + TH[mode][1]} /></svg><span id="theme-l">{TH[mode][0]}</span>
       </button>
       <div className="menu" role="menu" aria-label="Tema">
@@ -63,7 +68,7 @@ export function SiteHeader() {
   return (
     <header className="site">
       <div className="wrap">
-        <Link className="logo" href="/" aria-label="MULTIMOORA-Sort, início"><i></i><b>MULTIMOORA-Sort</b><span>CIn · UFPE</span></Link>
+        <Link className="logo" href="/" aria-label="MULTIMOORA-Sort, início"><img src="/cin-horizontal-branca.png" alt="CIn · UFPE" className="logo-cin" width={92} height={28} /><b>MULTIMOORA-Sort</b></Link>
         <nav className={`nav${open ? " open" : ""}`} id="nav" aria-label="Principal">
           {NAV.map(([href, key, label]) => <Link key={key} href={href} data-nav={key} aria-current={pg === key ? "page" : undefined}>{label}</Link>)}
         </nav>

@@ -12,9 +12,14 @@ function Controls() {
   const [shift, setShift] = useState(st.shift);
   useEffect(() => setShift(st.shift), [st.shift]);
   const par = st.mode === "par";
+  const setVariant = (v: "B" | "C") => change((s) => {
+    s.variant = v;
+    if (s.preset === "hospitais-b" && v === "C") s.preset = "hospitais-c";
+    else if (s.preset === "hospitais-c" && v === "B") s.preset = "hospitais-b";
+  });
   return (
     <div className="ctrl">
-      <div className="seg" role="group" aria-label="Variante"><button id="v-B2" aria-pressed={st.variant === "B"} onClick={() => change((s) => { s.variant = "B"; })}>Sort-B</button><button id="v-C2" aria-pressed={st.variant === "C"} onClick={() => change((s) => { s.variant = "C"; })}>Sort-C</button></div>
+      <div className="seg" role="group" aria-label="Variante"><button id="v-B2" aria-pressed={st.variant === "B"} onClick={() => setVariant("B")}>Sort-B</button><button id="v-C2" aria-pressed={st.variant === "C"} onClick={() => setVariant("C")}>Sort-C</button></div>
       <div className="seg" role="group" aria-label="Regra"><button id="m-artigo" aria-pressed={!par} onClick={() => change((s) => { s.mode = "artigo"; })}>Como no artigo</button><button id="m-par" aria-pressed={par} onClick={() => change((s) => { s.mode = "par"; })}>Par a par (extensão)</button></div>
       <div className="seg" role="group" aria-label="Escala de δ"><button id="d-comum" aria-pressed={st.delta === "comum"} disabled={par} onClick={() => change((s) => { s.delta = "comum"; })}>δ escala comum</button><button id="d-literal" aria-pressed={st.delta === "literal"} disabled={par} onClick={() => change((s) => { s.delta = "literal"; })}>δ literal</button></div>
       <div className="slider"><label className="lbl" htmlFor="shift">Perfis</label>
@@ -54,15 +59,19 @@ export default function Resultado() {
       <Controls />
       <BusyNote />
       <Gate skeleton={<ResultSkeleton />}>
-        {(R) => (
-          <div aria-busy={busy}>
-            <MainRuler R={R} Rst={Rst} sel={sel} onPick={setSel} />
-            <div className="res-grid">
-              <div><h3>Classes</h3><Bins R={R} st={Rst} sel={sel} onPick={setSel} /><div className="scale"><span>pior classe</span><span>melhor classe</span></div></div>
-              <div><h3>Ranking por grau de dominância δ</h3><Rank R={R} st={Rst} sel={sel} onPick={setSel} /><p className="hint" style={{ marginTop: 10 }}>Posições RS, RP e FMF contam alternativas e perfis juntos. Clique numa alternativa para ver a explicação.</p></div>
+        {(R) => {
+          const diffs = Rst.mode === "par" ? R.cls.filter((c, i) => c !== R.clsPaper[i]).length : 0;
+          return (
+            <div aria-busy={busy}>
+              <MainRuler R={R} Rst={Rst} sel={sel} onPick={setSel} />
+              {diffs > 0 ? <p className="hint" style={{ marginTop: 8, color: "var(--red)" }}>{diffs} {diffs === 1 ? "alternativa mudou" : "alternativas mudaram"} de classe em relação à regra do artigo (marcadas com ≠).</p> : null}
+              <div className="res-grid">
+                <div><h3>Classes</h3><Bins R={R} st={Rst} sel={sel} onPick={setSel} /><div className="scale"><span>pior classe</span><span>melhor classe</span></div></div>
+                <div><h3>Ranking por grau de dominância δ</h3><Rank R={R} st={Rst} sel={sel} onPick={setSel} /><p className="hint" style={{ marginTop: 10 }}>Posições RS, RP e FMF contam alternativas e perfis juntos. Clique numa alternativa para ver a explicação.</p></div>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        }}
       </Gate>
       <div className="next"><Link className="btn" href="/resolver/dados" scroll={false}>← Dados</Link><Link className="btn primary" href="/resolver/explicacao" scroll={false}>Por que cada classe? →</Link></div>
     </div>

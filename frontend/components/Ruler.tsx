@@ -49,12 +49,12 @@ function makeRuler(el: HTMLElement & { _ticks?: number }) {
       const sp = e.firstChild as HTMLElement; sp.style.left = c.d > .85 ? "auto" : "6px"; sp.style.right = c.d > .85 ? "6px" : "auto";
     });
     sweep(maps.c);
-    const items = D.pins.map((p) => ({ ...p, x: p.d * W, w: textW(p.name + "  " + p.small), l: 0, r: 0 })).sort((a, b) => a.x - b.x), rows: number[] = [];
+    const items = D.pins.map((p) => ({ ...p, x: p.d * W, w: Math.min(W, textW(p.name + "  " + p.small)), l: 0, r: 0 })).sort((a, b) => a.x - b.x), rows: number[] = [];
     items.forEach((o) => { const l = Math.max(0, Math.min(W - o.w, o.x - o.w / 2)); o.l = l; let r = 0; while (rows[r] !== undefined && rows[r] > l - 6) r++; rows[r] = l + o.w; o.r = r; });
     const nr = Math.max(1, rows.length), rowH = 34, base = 84, H = 8 + nr * rowH + 40 + base; el.style.setProperty("--h", H + "px");
     items.forEach((o, idx) => {
       const e = keyed(maps.p, o.key, "pin", '<div class="stem"></div><div class="dot"></div><div class="lab"> <small></small></div>');
-      if (o.sel !== undefined) e.dataset.sel = String(o.sel);
+      if (o.sel !== undefined) { e.dataset.sel = String(o.sel); e.tabIndex = 0; e.setAttribute("role", "button"); e.setAttribute("aria-label", `${o.name} ${o.small}`.trim()); }
       e.classList.toggle("sel", !!o.on);
       const top = 8 + o.r * rowH + 26, lab = e.querySelector(".lab") as HTMLElement;
       (lab.firstChild as Text).textContent = o.name + " "; (lab.querySelector("small") as HTMLElement).textContent = o.small;
@@ -76,16 +76,26 @@ export default function Ruler({ data, id, onPick }: { data: RulerData | null; id
   const draw = useRef<((d: RulerData) => void) | null>(null);
   const last = useRef<RulerData | null>(null);
   useLayoutEffect(() => {
-    if (!ref.current) return;
-    draw.current = makeRuler(ref.current);
+    const el = ref.current;
+    if (!el) return;
+    draw.current = makeRuler(el);
     const ro = new ResizeObserver(() => { if (last.current && draw.current) draw.current(last.current); });
-    ro.observe(ref.current);
-    return () => ro.disconnect();
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      el.querySelectorAll(".zone, .cut, .pin, .tick").forEach((n) => n.remove());
+      delete (el as HTMLElement & { _ticks?: number })._ticks;
+    };
   }, []);
   useEffect(() => { last.current = data; if (data && draw.current) draw.current(data); }, [data]);
   return (
     <div className="rule" id={id} ref={ref}
-      onClick={(e) => { const s = (e.target as HTMLElement).closest("[data-sel]") as HTMLElement | null; if (s && onPick) onPick(+s.dataset.sel!); }}>
+      onClick={(e) => { const s = (e.target as HTMLElement).closest("[data-sel]") as HTMLElement | null; if (s && onPick) onPick(+s.dataset.sel!); }}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        const s = (e.target as HTMLElement).closest("[data-sel]") as HTMLElement | null;
+        if (s && onPick) { e.preventDefault(); onPick(+s.dataset.sel!); }
+      }}>
       <div className="axis"></div>
     </div>
   );

@@ -31,8 +31,8 @@ export function Gate({ skeleton, children }: { skeleton: React.ReactNode; childr
 /* aviso discreto enquanto recalcula ou quando o último recálculo falhou com um resultado antigo na tela */
 export function BusyNote() {
   const { busy, status, err, R, retry } = useProblem();
-  if (status === "error" && R) return <ErrorBox title="O resultado na tela está desatualizado" msg={err} onRetry={retry} />;
   const slow = useLater(busy && !!R);
+  if (status === "error" && R) return <ErrorBox title="O resultado na tela está desatualizado" msg={err} onRetry={retry} />;
   return <p className="busy-note" aria-live="polite">{busy && R ? (slow ? `Recalculando… ${WAKE}` : "Recalculando…") : ""}</p>;
 }
 
@@ -55,15 +55,19 @@ export function SlowNote({ active }: { active: boolean }) {
   return <p className="busy-note" aria-live="polite">{late ? WAKE : ""}</p>;
 }
 
-/* FLIP: anima elementos com data-key da posição antiga para a nova */
+/* FLIP: anima elementos com data-key da posição antiga para a nova (relativa ao container, imune ao scroll) */
 export function useFlip(sel: string, deps: unknown[]) {
   const box = useRef<HTMLDivElement>(null);
-  const last = useRef(new Map<string, DOMRect>());
+  const last = useRef(new Map<string, { left: number; top: number; width: number }>());
   useLayoutEffect(() => {
     const el = box.current; if (!el) return;
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, next = new Map<string, DOMRect>();
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const next = new Map<string, { left: number; top: number; width: number }>();
+    const br = el.getBoundingClientRect();
     el.querySelectorAll<HTMLElement>(sel).forEach((e) => {
-      const a = e.getBoundingClientRect(), b = last.current.get(e.dataset.key || "");
+      const r = e.getBoundingClientRect();
+      const a = { left: r.left - br.left, top: r.top - br.top, width: r.width };
+      const b = last.current.get(e.dataset.key || "");
       next.set(e.dataset.key || "", a);
       if (reduce || !b || !b.width) return;
       const dx = b.left - a.left, dy = b.top - a.top;
@@ -78,7 +82,7 @@ export function useFlip(sel: string, deps: unknown[]) {
 
 export function Bins({ R, st, sel, onPick }: { R: Res; st: St; sel: number; onPick: (i: number) => void }) {
   const n = st.classes.length;
-  const box = useFlip(".chip", [R, sel]);
+  const box = useFlip(".chip", [R]);
   /* colunas: uma por classe quando cabe; senão quebra em linhas equilibradas (4 classes viram 2 × 2) */
   useLayoutEffect(() => {
     const b = box.current; if (!b) return;
@@ -94,11 +98,14 @@ export function Bins({ R, st, sel, onPick }: { R: Res; st: St; sel: number; onPi
             <h3>C{h + 1} · {st.classes[h]}</h3>
             <div className="cnt">{items.length}</div>
             <div className="chips">
-              {items.length ? items.map((i) => (
-                <button key={i + "|" + st.alts[i]?.n} className={`chip${i === sel ? " sel" : ""}`} data-sel={i} data-key={`${i}|${st.alts[i]?.n}`} title={st.alts[i]?.n} onClick={() => onPick(i)}>
-                  <span className="cn">{st.alts[i]?.n}</span><small>{fmt(R.G.d[i], 2)}</small>
-                </button>
-              )) : <span className="hint" style={{ margin: 0 }}>nenhuma</span>}
+              {items.length ? items.map((i) => {
+                const diff = st.mode === "par" && R.cls[i] !== R.clsPaper[i];
+                return (
+                  <button key={i + "|" + st.alts[i]?.n} className={`chip${i === sel ? " sel" : ""}${diff ? " diff" : ""}`} data-sel={i} data-key={`${i}|${st.alts[i]?.n}`} title={diff ? `${st.alts[i]?.n} (regra do artigo: C${R.clsPaper[i] + 1})` : st.alts[i]?.n} onClick={() => onPick(i)}>
+                    <span className="cn">{st.alts[i]?.n}</span><small>{fmt(R.G.d[i], 2)}</small>{diff ? <em className="diff-m">≠C{R.clsPaper[i] + 1}</em> : null}
+                  </button>
+                );
+              }) : <span className="hint" style={{ margin: 0 }}>nenhuma</span>}
             </div>
           </div>
         );
@@ -108,18 +115,19 @@ export function Bins({ R, st, sel, onPick }: { R: Res; st: St; sel: number; onPi
 }
 
 export function Rank({ R, st, sel, onPick }: { R: Res; st: St; sel: number; onPick: (i: number) => void }) {
-  const box = useFlip(".nm", [R, sel]), G = R.G, n = st.classes.length;
+  const box = useFlip(".nm", [R]), G = R.G, n = st.classes.length;
   return (
     <div className="rk" id="rank" ref={box}>
       {R.order.map((i, p) => {
         const col = cc(R.cls[i], n);
+        const diff = st.mode === "par" && R.cls[i] !== R.clsPaper[i];
         return (
           <div key={i + "|" + st.alts[i]?.n}>
             <span className="pos">{p + 1}</span>
-            <span className={`nm${i === sel ? " sel" : ""}`} data-sel={i} data-key={`${i}|${st.alts[i]?.n}`} title={st.alts[i]?.n} onClick={() => onPick(i)}>{st.alts[i]?.n}</span>
+            <button type="button" className={`nm${i === sel ? " sel" : ""}`} data-sel={i} data-key={`${i}|${st.alts[i]?.n}`} title={st.alts[i]?.n} onClick={() => onPick(i)}>{st.alts[i]?.n}</button>
             <span className="track"><i style={{ width: (G.d[i] * 100).toFixed(1) + "%" }}></i></span>
             <span className="val">{fmt(G.d[i])}</span>
-            <span className="ranks"><span>RS {G.pos[0][i]}</span><span>RP {G.pos[1][i]}</span><span>FMF {G.pos[2][i]}</span><span className="pill" style={{ "--c": col.c, "--t": col.t } as React.CSSProperties}>C{R.cls[i] + 1}</span></span>
+            <span className="ranks"><span>RS {G.pos[0][i]}</span><span>RP {G.pos[1][i]}</span><span>FMF {G.pos[2][i]}</span><span className="pill" style={{ "--c": col.c, "--t": col.t } as React.CSSProperties}>C{R.cls[i] + 1}</span>{diff ? <span className="diff-tag" title="Classe pela regra do artigo">artigo C{R.clsPaper[i] + 1}</span> : null}</span>
           </div>
         );
       })}

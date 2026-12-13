@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
-import { fresh, fromProblem, PRESETS, presetNote } from "@/lib/mm";
+import { encodeScenario, fresh, fromProblem, PRESETS, presetNote } from "@/lib/mm";
 import { useProblem } from "@/lib/store";
 
 const SUBS: [string, string][] = [["dados", "Dados"], ["resultado", "Resultado"], ["explicacao", "Explicação"], ["calculo", "Cálculo"], ["robustez", "Robustez"]];
@@ -30,10 +30,23 @@ export function useCsvImport() {
 }
 
 export default function Workspace({ children }: { children: React.ReactNode }) {
-  const { st, load, canUndo, undo } = useProblem();
+  const { st, load, canUndo, undo, say } = useProblem();
   const path = usePathname(), sub = path.split("/")[2] || "dados";
   const { run, importing } = useCsvImport();
   const prev = useRef(sub);
+
+  const shareLink = async () => {
+    const code = encodeScenario(st);
+    if (code.length > 8192) return say("Cenário grande demais para compartilhar por link; exporte o CSV de entrada.");
+    const url = `${window.location.origin}/resolver/resultado#c=${code}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      say("Link do cenário copiado.");
+    } catch {
+      window.location.hash = `c=${code}`;
+      say("Link gerado na barra de endereço.");
+    }
+  };
 
   /* ao trocar de etapa, volta para o topo das etapas se a página estiver rolada abaixo delas */
   useEffect(() => {
@@ -63,14 +76,18 @@ export default function Workspace({ children }: { children: React.ReactNode }) {
             <label className="lbl" htmlFor="preset">Problema</label>
             <select id="preset" value={st.preset in PRESETS ? st.preset : "custom"}
               onChange={(e) => { const v = e.target.value; if (v !== "custom") load(fresh(v), "Problema carregado."); }}>
-              <option value="hosB">Hospitais · Sort-B</option>
-              <option value="hosC">Hospitais · Sort-C</option>
-              <option value="forn">Fornecedores (custo)</option>
+              <option value="hospitais-b">Hospitais · Sort-B</option>
+              <option value="hospitais-c">Hospitais · Sort-C</option>
+              <option value="fornecedores">Fornecedores (custo)</option>
+              <option value="startups">Startups (aceleração)</option>
               <option value="custom">Meus dados</option>
             </select>
-            <label className="btn" htmlFor="f-csv" aria-disabled={importing}>{importing ? "Importando…" : "Importar CSV"}</label>
-            <input type="file" id="f-csv" accept=".csv,text/csv,text/plain" hidden disabled={importing}
-              onChange={(e) => { const f = e.target.files?.[0]; if (f) run(f); e.target.value = ""; }} />
+            <label className="btn" htmlFor="f-csv" aria-disabled={importing}>
+              <input type="file" id="f-csv" className="vh" accept=".csv,text/csv,text/plain" disabled={importing}
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) run(f); e.target.value = ""; }} />
+              {importing ? "Importando…" : "Importar CSV"}
+            </label>
+            <button id="b-share" onClick={shareLink}>Copiar link</button>
             <Link className="btn" href="/relatorios">Exportar</Link>
             <button id="b-undo" disabled={!canUndo} onClick={undo}>Desfazer</button>
           </div>

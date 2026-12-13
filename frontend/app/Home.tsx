@@ -17,7 +17,12 @@ const DATA: RulerData = {
 export default function Home() {
   const { st, load } = useProblem();
   const router = useRouter();
-  const openExample = () => { if (st.preset !== "hosB") load(fresh("hosB")); router.push("/resolver/resultado"); };
+  const openExample = () => {
+    if (st.preset !== "hospitais-b" || st.variant !== "B" || st.mode !== "artigo" || st.delta !== "comum" || st.shift !== 0) {
+      load(fresh("hospitais-b"));
+    }
+    router.push("/resolver/resultado");
+  };
   return (
     <section className="page on" data-page="inicio">
       <div className="hero">
