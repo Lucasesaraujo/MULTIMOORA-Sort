@@ -8,6 +8,13 @@ Trabalho da disciplina **CIN0192 Sistemas de Apoio à Decisão** (CIn-UFPE, Prof
 
 **Equipe:** Felipe Berardo · Gabriel Menezes · Lucas Francisco · Vinícius Pena
 
+| | |
+| --- | --- |
+| Aplicação | <https://multimoora-sort.vercel.app> |
+| API e documentação interativa | <https://multimoora-sort-api.onrender.com/docs> |
+
+A API roda no plano gratuito do Render, que dorme após 15 minutos sem uso. Por isso, o primeiro acesso pode levar cerca de um minuto, enquanto o servidor acorda.
+
 ## O que o sistema faz
 
 - **Entrada de dados:** tabelas editáveis, colagem direta de planilhas (Excel/Google Sheets), importação de CSV e quatro problemas pré-carregados (*Hospitais Sort-B*, *Hospitais Sort-C*, *Fornecedores* e *Startups*).
@@ -84,6 +91,13 @@ H2,95,15,95
 ```
 
 Sem `#min`/`#max`, o domínio é inferido dos dados; sem perfis, eles são gerados igualmente espaçados no domínio.
+
+## Deploy
+
+O deploy é automático a cada push no `main`, e tudo roda nos planos gratuitos, sem cartão.
+
+- **Backend no Render:** Blueprint definido em `render.yaml`. O serviço se chama `multimoora-sort-api` e o health check fica em `/api/health`. O CORS aceita `https://multimoora-sort.vercel.app`, as URLs de preview `multimoora-sort-*.vercel.app` e `http://localhost:3000`.
+- **Frontend na Vercel:** o projeto usa *Root Directory* = `frontend` e a variável `NEXT_PUBLIC_API_URL=https://multimoora-sort-api.onrender.com`. Essa variável entra no build, então mudá-la exige um novo deploy.
 
 ## Decisões de método
 
