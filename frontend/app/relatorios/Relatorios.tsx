@@ -72,7 +72,10 @@ export default function Relatorios() {
           </div>
           <div className="preview">
             <div className="pv-bar"><div><b>Relatório completo</b><div className="hint" id="pv-info" style={{ margin: 0 }}>{pages ? `${pages.length} ${pages.length === 1 ? "página" : "páginas"} A4 · ${pname(Rst)}` : ""}</div></div>
-              <button className="primary" id="b-pdf" disabled={!!busy || !R} onClick={() => run("pdf")}>{busy === "pdf" ? "Gerando PDF…" : "Exportar PDF"}</button>
+              <div className="row-actions" style={{ marginTop: 0 }}>
+                <button id="b-print" disabled={!pages} onClick={() => window.print()}>Imprimir</button>
+                <button className="primary" id="b-pdf" disabled={!!busy || !R} onClick={() => run("pdf")}>{busy === "pdf" ? "Gerando PDF…" : "Exportar PDF"}</button>
+              </div>
             </div>
             {status === "error" && R ? <BusyNote /> : null}
             <div className="pv-pages" id="pv-pages" ref={box}>{preview}</div>

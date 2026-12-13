@@ -102,4 +102,4 @@ Sem `#min`/`#max`, o domínio é inferido dos dados; sem perfis, eles são gerad
 
 ---
 
-O PDF embute a fonte **DejaVu Sans** (`backend/app/fonts`, licença em `LICENSE-DejaVu.txt`) e utiliza a marca gráfica oficial do **CIn-UFPE**.
+O PDF embute **Montserrat**, **Bitter** e **DejaVu Sans** (`backend/app/fonts`, licença em `LICENSE-DejaVu.txt`) e utiliza a marca gráfica oficial do **CIn-UFPE**.
