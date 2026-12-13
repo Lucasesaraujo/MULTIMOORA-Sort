@@ -15,7 +15,7 @@ function WeightSens({ R, Rst }: { R: Res; Rst: St }) {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    setWs((x) => ({ ...x, status: "loading", err: "" }));
+    setWs({ status: "loading", data: null, err: "" });
     api.weightSensitivity(toProblem(Rst), safeIdx, ctrl.signal)
       .then((data) => setWs({ status: "ok", data, err: "" }))
       .catch((e) => {

@@ -34,7 +34,7 @@ function Theme() {
     try { const m = JSON.parse(localStorage.getItem("mmsort-theme") || '"auto"'); if (m in TH) setMode(m); } catch { /* padrão */ }
     const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { setOpen(false); btnRef.current?.focus(); }
+      if (e.key === "Escape") { setOpen((was) => { if (was) btnRef.current?.focus(); return false; }); }
     };
     document.addEventListener("click", close);
     document.addEventListener("keydown", onKey);
