@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import AbcFigure from "./AbcFigure";
+import DemoVideo from "./DemoVideo";
 
 export const metadata: Metadata = { title: "Como funciona" };
 
@@ -25,6 +26,24 @@ export default function Page() {
           <li><b>Grau δ</b>Soma das linhas, normalizada.<span className="f">δ = (δ* − mín)/(máx − mín)</span></li>
           <li><b>Classe</b>B: primeiro perfil superado. C: perfil central mais próximo.<span className="f">δ ≥ δ(p<sub>h</sub>)</span></li>
         </ol>
+        <div className="video-sec">
+          <h2>Demonstração em vídeo</h2>
+          <div className="video-grid">
+            <DemoVideo
+              videoId="cj0zP-qk25U"
+              title="MULTIMOORA-Sort — Demonstração completa do sistema (CIn-UFPE)"
+              duration="02:28"
+            />
+            <div>
+              <p>Veja o sistema em ação em menos de três minutos: entrada de dados, régua de dominância δ, comparação entre Sort-B, Sort-C e a extensão par a par, explicação contrafactual, análise de robustez e exportação do relatório em PDF.</p>
+              <p className="hint">Legendas em português disponíveis no player do YouTube.</p>
+              <div className="row-actions">
+                <Link className="btn primary" href="/resolver/dados">Abrir o sistema</Link>
+                <a className="btn" href="https://www.youtube.com/watch?v=cj0zP-qk25U" target="_blank" rel="noopener noreferrer">Assistir no YouTube ↗</a>
+              </div>
+            </div>
+          </div>
+        </div>
         <h2 style={{ marginTop: 40 }}>As três lentes</h2>
         <div className="formulas">
           <div><b>Sistema de Razão (RS)</b>Soma ponderada. Compensatório: um ponto forte cobre um fraco.<span className="f">y<sub>i</sub> = Σ<sub>j</sub> w<sub>j</sub> r<sub>ij</sub></span>Maior é melhor.</div>
