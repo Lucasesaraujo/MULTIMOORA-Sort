@@ -116,4 +116,4 @@ O deploy é automático a cada push no `main`, e tudo roda nos planos gratuitos,
 
 ---
 
-O PDF embute **Montserrat**, **Bitter** e **DejaVu Sans** (`backend/app/fonts`, licença em `LICENSE-DejaVu.txt`) e utiliza a marca gráfica oficial do **CIn-UFPE**.
+O PDF embute **Montserrat**, **Bitter** e **DejaVu Sans** (`backend/app/fonts`, licenças em `LICENSE-OFL.txt` e `LICENSE-DejaVu.txt`) e utiliza a marca gráfica oficial do **CIn-UFPE**.
