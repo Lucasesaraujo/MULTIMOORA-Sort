@@ -61,6 +61,7 @@ export function ProblemProvider({ children }: { children: React.ReactNode }) {
 
   /* carrega o que ficou salvo neste navegador */
   useEffect(() => {
+    api.wake();
     try {
       const s = JSON.parse(localStorage.getItem(KEY) || "null");
       if (s && s.crit && s.alts && s.lim) { setSt(s); setVer((v) => v + 1); }

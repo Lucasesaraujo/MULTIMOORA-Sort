@@ -89,9 +89,28 @@ Sem `#min`/`#max`, o domínio sai dos dados. Sem perfis, eles são gerados igual
 
 ## Deploy
 
-**Backend no Render.** Em *New > Blueprint*, aponte para este repositório: o `render.yaml` cria o serviço `multimoora-sort-api` (Python, plano gratuito, raiz `backend`). Ajuste `CORS_ORIGINS` com a URL final da Vercel. No plano gratuito o serviço dorme após 15 minutos sem tráfego e leva cerca de 1 minuto para acordar.
+O backend vai para o Render e o frontend para a Vercel, ambos no plano gratuito e com deploy automático a cada push no `main`. Faça nesta ordem, porque o frontend precisa da URL do backend.
 
-**Frontend na Vercel.** Importe o repositório, defina *Root Directory* = `frontend` e a variável `NEXT_PUBLIC_API_URL` com a URL do Render (sem barra no fim).
+**1. Backend no Render**
+
+1. Entre em <https://dashboard.render.com> com a conta do GitHub e autorize o acesso a este repositório.
+2. *New > Blueprint*, escolha este repositório e confirme. O `render.yaml` cria o serviço `multimoora-sort-api` (Python 3.13, raiz `backend`, health check em `/api/health`).
+3. Quando o deploy terminar, abra `https://<servico>.onrender.com/api/health`. Deve responder `{"status":"ok", ...}`. Guarde essa URL.
+
+**2. Frontend na Vercel**
+
+1. Entre em <https://vercel.com/new> com a conta do GitHub e importe este repositório.
+2. Em *Root Directory*, escolha `frontend`. O framework Next.js é detectado sozinho.
+3. Em *Environment Variables*, crie `NEXT_PUBLIC_API_URL` com a URL do Render, sem barra no fim. Ela entra no build, então mudá-la exige um novo deploy.
+4. *Deploy*.
+
+**3. Conferir**
+
+- O CORS do backend já aceita `https://multimoora-sort.vercel.app`, qualquer `https://multimoora-sort-*.vercel.app` (previews e nomes com sufixo) e `http://localhost:3000`. Se a Vercel der outro nome ao projeto, ajuste `CORS_ORIGINS` no painel do Render.
+- Abra a aplicação, carregue um exemplo e exporte o PDF.
+- Preencha as URLs na tabela do início deste README.
+
+No plano gratuito o Render dorme após 15 minutos sem tráfego e leva cerca de um minuto para acordar. O frontend acorda o servidor assim que a página abre e, se a espera passar de 4 segundos, avisa o usuário.
 
 ## Decisões de método
 

@@ -1,7 +1,7 @@
 "use client";
 // Peças compartilhadas das etapas: estados de carregamento e erro, caixas por classe, ranking, animação FLIP.
 import Link from "next/link";
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cc, fmt, type Res, type St } from "@/lib/mm";
 import { useProblem } from "@/lib/store";
 
@@ -24,7 +24,7 @@ export function Gate({ skeleton, children }: { skeleton: React.ReactNode; childr
     return <ErrorBox title="Os dados precisam de correção" msg={warn}><Link className="btn" href="/resolver/dados">Corrigir em Dados</Link></ErrorBox>;
   }
   if (status === "error" && !R) return <ErrorBox title="Não foi possível calcular" msg={err} onRetry={retry} />;
-  if (!R || !ready) return <div aria-busy="true" aria-label="Calculando">{skeleton}</div>;
+  if (!R || !ready) return <div aria-busy="true" aria-label="Calculando"><SlowNote active />{skeleton}</div>;
   return <>{children(R)}</>;
 }
 
@@ -32,7 +32,27 @@ export function Gate({ skeleton, children }: { skeleton: React.ReactNode; childr
 export function BusyNote() {
   const { busy, status, err, R, retry } = useProblem();
   if (status === "error" && R) return <ErrorBox title="O resultado na tela está desatualizado" msg={err} onRetry={retry} />;
-  return <p className="busy-note" aria-live="polite">{busy && R ? "Recalculando…" : ""}</p>;
+  const slow = useLater(busy && !!R);
+  return <p className="busy-note" aria-live="polite">{busy && R ? (slow ? `Recalculando… ${WAKE}` : "Recalculando…") : ""}</p>;
+}
+
+const WAKE = "O servidor pode estar acordando: no plano gratuito ele leva até um minuto na primeira chamada.";
+
+/* true quando `active` continua verdadeiro por mais de `ms` */
+function useLater(active: boolean, ms = 4000) {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!active) { setLate(false); return; }
+    const t = setTimeout(() => setLate(true), ms);
+    return () => clearTimeout(t);
+  }, [active, ms]);
+  return late;
+}
+
+/* aviso para a espera longa do primeiro cálculo, quando o servidor está dormindo */
+export function SlowNote({ active }: { active: boolean }) {
+  const late = useLater(active);
+  return <p className="busy-note" aria-live="polite">{late ? WAKE : ""}</p>;
 }
 
 /* FLIP: anima elementos com data-key da posição antiga para a nova */

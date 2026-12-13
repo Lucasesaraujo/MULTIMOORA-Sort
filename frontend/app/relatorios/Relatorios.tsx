@@ -2,7 +2,7 @@
 // Relatório completo: prévia em páginas A4 e exportação (PDF e CSV pela API).
 import Link from "next/link";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BusyNote, ErrorBox, Sk } from "@/components/Work";
+import { SlowNote, BusyNote, ErrorBox, Sk } from "@/components/Work";
 import { api, ApiError, saveBlob } from "@/lib/api";
 import { pname, toProblem } from "@/lib/mm";
 import { tplFull } from "@/lib/report";
@@ -36,7 +36,7 @@ export default function Relatorios() {
   let preview: React.ReactNode;
   if (status === "invalid") preview = <ErrorBox title="Os dados precisam de correção" msg={`Corrija os dados na área de trabalho para ver o relatório. ${warn}`}><Link className="btn" href="/resolver/dados">Corrigir em Dados</Link></ErrorBox>;
   else if (status === "error" && !R) preview = <ErrorBox title="Não foi possível montar o relatório" msg={err} onRetry={retry} />;
-  else if (!pages || !ready) preview = <div aria-busy="true" aria-label="Montando o relatório"><Sk className="sk-page" /></div>;
+  else if (!pages || !ready) preview = <div aria-busy="true" aria-label="Montando o relatório"><SlowNote active /><Sk className="sk-page" /></div>;
   else preview = pages.map((p, i) => <div className="pv" key={i}><div className="paper" dangerouslySetInnerHTML={{ __html: p }} /></div>);
 
   return (
