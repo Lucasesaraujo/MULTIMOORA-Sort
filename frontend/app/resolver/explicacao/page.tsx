@@ -5,35 +5,55 @@ import { useCallback, useEffect, useState } from "react";
 import { BusyNote, ErrorBox, Gate, Sk, TableSkeleton } from "@/components/Work";
 import { api, ApiError } from "@/lib/api";
 import { cmpRows, ruleText } from "@/lib/explain";
-import { fmt, fmtN, toProblem, type Res, type St } from "@/lib/mm";
+import { fmt, toProblem, type Res, type St } from "@/lib/mm";
 import { useProblem } from "@/lib/store";
 
 const mk = (v: number) => v > 0 ? <span className="mk y">à frente</span> : v < 0 ? <span className="mk n">atrás</span> : <span className="mk e">empate</span>;
 
+function fmtTarget(target: number, current: number) {
+  const step = 1e4;
+  const rounded = target >= current ? Math.ceil(target * step - 1e-9) / step : Math.floor(target * step + 1e-9) / step;
+  return rounded.toLocaleString("pt-BR", { maximumFractionDigits: 4 });
+}
+
 function Counterfactual({ R, Rst, sel }: { R: Res; Rst: St; sel: number }) {
-  const [s, setS] = useState<{ status: "loading" | "ok" | "error"; items: { n: string; txt: string; ok?: boolean }[] | null; best: boolean; err: string }>({ status: "loading", items: null, best: false, err: "" });
+  const [s, setS] = useState<{ status: "loading" | "ok" | "error"; items: { n: string; txt: string; ok?: boolean }[] | null; combined: { cls: number; parts: string[] } | null; best: boolean; err: string }>({ status: "loading", items: null, combined: null, best: false, err: "" });
   const [tick, setTick] = useState(0);
   const run = useCallback(() => setTick((t) => t + 1), []);
   useEffect(() => {
-    let live = true;
+    const ctrl = new AbortController();
     setS((x) => ({ ...x, status: "loading", err: "" }));
     const c = R.cls[sel];
-    api.counterfactual(toProblem(Rst), sel).then((r) => {
-      if (!live) return;
+    api.counterfactual(toProblem(Rst), sel, ctrl.signal).then((r) => {
       const items = r.items.map((o) => {
         const name = o.criterion;
-        return o.target === null ? { n: name, txt: "mudar só este critério não basta" } : { n: name, txt: `de ${fmtN(o.current)} para ${fmtN(+o.target.toPrecision(4))} leva a C${c}`, ok: true };
+        if (o.target === null) return { n: name, txt: "mudar só este critério não basta" };
+        const cls = (o.target_class ?? (c - 1)) + 1;
+        return { n: name, txt: `de ${o.current.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} para ${fmtTarget(o.target, o.current)} leva a C${cls}`, ok: true };
       });
-      setS({ status: "ok", items, best: r.already_best, err: "" });
-    }).catch((e) => { if (live) setS({ status: "error", items: null, best: false, err: e instanceof ApiError || e instanceof Error ? e.message : String(e) }); });
-    return () => { live = false; };
+      const combined = r.combined?.length
+        ? {
+            cls: (r.combined_class ?? (c - 1)) + 1,
+            parts: r.combined.filter((o) => o.target !== null).map((o) => `${o.criterion}: ${o.current.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} → ${fmtTarget(o.target!, o.current)}`),
+          }
+        : null;
+      setS({ status: "ok", items, combined, best: r.already_best, err: "" });
+    }).catch((e) => {
+      if (!ctrl.signal.aborted) setS({ status: "error", items: null, combined: null, best: false, err: e instanceof ApiError || e instanceof Error ? e.message : String(e) });
+    });
+    return () => ctrl.abort();
   }, [R, Rst, sel, tick]);
   const a = Rst.alts[sel];
   if (s.status === "loading") return <ul className="cf" id="cf" aria-busy="true">{[0, 1, 2].map((i) => <li key={i}><Sk className="sk-line" style={{ width: `${70 - i * 12}%`, margin: 0 }} /></li>)}</ul>;
   if (s.status === "error") return <ErrorBox title="Não foi possível calcular o contrafactual" msg={s.err} onRetry={run} />;
   return (
     <ul className="cf" id="cf">
-      {s.best ? <li>{a.n} já está na melhor classe.</li> : s.items!.map((o, j) => <li key={j}>{o.ok ? <b>{o.n}</b> : o.n}: {o.txt}.</li>)}
+      {s.best ? <li>{a.n} já está na melhor classe.</li> : (
+        <>
+          {s.items!.map((o, j) => <li key={j}>{o.ok ? <b>{o.n}</b> : o.n}: {o.txt}.</li>)}
+          {s.combined ? <li><b>Mudança conjunta (leva a C{s.combined.cls}):</b> {s.combined.parts.join("; ")}.</li> : null}
+        </>
+      )}
     </ul>
   );
 }
@@ -104,6 +124,9 @@ export default function Explicacao() {
                     {!par && <tr><td><b style={{ color: "var(--red)" }}>{a.n}</b></td><td colSpan={3} style={{ color: "var(--muted)" }}>δ* = {G.perLens[0][sel]} + {G.perLens[1][sel]} + {G.perLens[2][sel]} = {G.ds[sel]}</td><td className="n"><b>{fmt(G.d[sel])}</b></td></tr>}
                   </tbody></table></div>
                   <p id="ex-rule" style={{ marginTop: 14 }}>{ruleText(R, Rst, sel)}</p>
+                  {par && c !== R.clsPaper[sel] ? (
+                    <p className="hint" style={{ color: "var(--red)" }}>Na regra do artigo, {a.n} ficaria em C{R.clsPaper[sel] + 1} · {Rst.classes[R.clsPaper[sel]]}.</p>
+                  ) : null}
                   <h3 style={{ marginTop: 20 }}>O que mudaria a classe</h3>
                   <p className="hint">Menor mudança em um único critério, dentro do domínio, que leva à classe melhor vizinha. Busca simples, não o algoritmo genético do artigo.</p>
                   <Counterfactual R={R} Rst={Rst} sel={sel} />

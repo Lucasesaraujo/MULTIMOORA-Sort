@@ -28,8 +28,8 @@ export default function Page() {
             <tr><td>Cálculo</td><td><code>POST /api/solve</code> em FastAPI, testado com o exemplo dos hospitais e contra o protótipo</td></tr>
             <tr><td>Importar CSV</td><td><code>POST /api/csv/parse</code>, mesmo formato</td></tr>
             <tr><td>Exportar</td><td><code>/api/export/pdf</code> e <code>/api/export/csv</code></td></tr>
-            <tr><td>Extensões</td><td>Regra par a par, teste de dependência, sensibilidade dos perfis</td></tr>
-            <tr><td>Próximo passo</td><td>PDA com algoritmo genético para aprender pesos e perfis</td></tr>
+            <tr><td>Extensões</td><td>Regra par a par, teste de dependência, sensibilidade de perfis e pesos, PDA</td></tr>
+            <tr><td>Aprendizado</td><td>Desagregação de preferências (PDA) na aba Aprender em Dados para ajustar pesos e perfis</td></tr>
           </tbody></table></div>
           <p className="hint" style={{ marginTop: 10 }}>Entregáveis: slides, repositório público na disciplina (<a href="https://github.com/adielfilho/SAD">github.com/adielfilho/SAD</a>), aplicação em produção e README com o link do artigo.</p>
         </div>

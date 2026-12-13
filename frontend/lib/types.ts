@@ -33,6 +33,27 @@ export interface Robustness {
   sensitivity: { shift: number; class_counts: number[] }[];
   reversal_skipped: boolean;
 }
-export interface Counterfactual { alternative: string; class_index: number; already_best: boolean; items: { criterion: string; current: number; target: number | null }[] }
+export interface Counterfactual {
+  alternative: string; class_index: number; already_best: boolean;
+  items: { criterion: string; current: number; target: number | null; target_class?: number | null }[];
+  combined?: { criterion: string; current: number; target: number | null; target_class?: number | null }[] | null;
+  combined_class?: number | null;
+}
+export interface WeightSensitivity {
+  criterion: string;
+  current_weight: number;
+  steps: { weight: number; class_counts: number[] }[];
+}
+export interface PdaAssignment { alternative: number; class_index: number }
+export interface PdaResult {
+  weights: number[];
+  profiles: Row[];
+  predicted: number[];
+  accuracy: number;
+  baseline_accuracy: number;
+  matches: number;
+  total: number;
+  confusion: number[][];
+}
 export interface Preset { id: string; name: string; note: string }
 export interface CsvParse { problem: Problem; domain_inferred: boolean; generated_profiles: ("boundary" | "central")[] }

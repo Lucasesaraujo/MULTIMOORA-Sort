@@ -1,7 +1,7 @@
 """Contratos da API (Pydantic v2). Chaves em inglês no código; textos para o usuário em português."""
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -11,13 +11,18 @@ MAX_ALTERNATIVES = 300
 MAX_CRITERIA = 30
 MAX_CLASSES = 8
 
+FiniteFloat = Annotated[float, Field(allow_inf_nan=False)]
+NonNegativeFiniteFloat = Annotated[float, Field(ge=0, allow_inf_nan=False)]
+ShortName = Annotated[str, Field(min_length=1, max_length=80)]
+
 
 class CriterionIn(BaseModel):
-    name: str = Field(min_length=1, max_length=80)
+    model_config = ConfigDict(str_strip_whitespace=True)
+    name: ShortName
     type: Literal["benefit", "cost"] = "benefit"
-    weight: float = Field(ge=0, default=1)
-    min: float
-    max: float
+    weight: NonNegativeFiniteFloat = 1
+    min: FiniteFloat
+    max: FiniteFloat
 
     @model_validator(mode="after")
     def _domain(self):
@@ -27,20 +32,21 @@ class CriterionIn(BaseModel):
 
 
 class RowIn(BaseModel):
-    name: str = Field(min_length=1, max_length=80)
-    values: list[float]
+    model_config = ConfigDict(str_strip_whitespace=True)
+    name: ShortName
+    values: list[FiniteFloat]
 
 
 class Options(BaseModel):
     variant: Literal["B", "C"] = "B"
     delta: Literal["common", "literal"] = "common"
     rule: Literal["paper", "pairwise"] = "paper"
-    shift: float = Field(default=0, ge=-0.25, le=0.25, description="Fração do domínio; positivo = perfis mais exigentes")
+    shift: float = Field(default=0, ge=-0.25, le=0.25, allow_inf_nan=False, description="Fração do domínio; positivo = perfis mais exigentes")
 
 
 class ProblemIn(BaseModel):
     """Um problema completo, como a tela Resolver o monta e como o CSV o descreve."""
-    model_config = ConfigDict(json_schema_extra={"example": {
+    model_config = ConfigDict(str_strip_whitespace=True, json_schema_extra={"example": {
         "name": "Hospitais",
         "criteria": [{"name": "Segurança do paciente", "type": "benefit", "weight": 0.4, "min": 0, "max": 100},
                      {"name": "Disponibilidade de leitos", "type": "benefit", "weight": 0.3, "min": 0, "max": 100},
@@ -53,10 +59,10 @@ class ProblemIn(BaseModel):
                              {"name": "p3", "values": [25, 25, 25]}],
         "options": {"variant": "B", "delta": "common", "rule": "paper", "shift": 0}}})
 
-    name: str = "Meus dados"
+    name: str = Field(default="Meus dados", min_length=1, max_length=120)
     criteria: list[CriterionIn] = Field(min_length=1, max_length=MAX_CRITERIA)
     alternatives: list[RowIn] = Field(min_length=1, max_length=MAX_ALTERNATIVES)
-    classes: list[str] = Field(min_length=2, max_length=MAX_CLASSES)
+    classes: list[ShortName] = Field(min_length=2, max_length=MAX_CLASSES)
     boundary_profiles: list[RowIn] = Field(default_factory=list, description="k − 1 perfis-limite, do melhor para o pior")
     central_profiles: list[RowIn] = Field(default_factory=list, description="k perfis centrais, do melhor para o pior")
     options: Options = Options()
@@ -146,7 +152,7 @@ class SolveOut(BaseModel):
     ranking: list[int] = Field(description="Índices das alternativas por δ decrescente")
     class_counts: list[int]
     pairwise: list[list[PairComparisonOut]] | None = None
-    dominance: Dominance | None = Field(None, description="T por lente e μ; omitido acima de 80 linhas")
+    dominance: Dominance | None = Field(None, description="T por lente e μ; omitido acima de 26 linhas")
 
 
 class ReversalChangeOut(BaseModel):
@@ -178,6 +184,7 @@ class CounterfactualItem(BaseModel):
     criterion: str
     current: float
     target: float | None = Field(description="Valor que leva à classe melhor vizinha; nulo se mudar só este critério não basta")
+    target_class: int | None = Field(default=None, description="Índice da classe alcançada (0 = C1); nulo se não houver melhora")
 
 
 class CounterfactualOut(BaseModel):
@@ -185,11 +192,51 @@ class CounterfactualOut(BaseModel):
     class_index: int
     already_best: bool
     items: list[CounterfactualItem]
+    combined: list[CounterfactualItem] | None = None
+    combined_class: int | None = None
 
 
 class CounterfactualIn(BaseModel):
     problem: ProblemIn
     alternative: int = Field(ge=0)
+
+
+class WeightSensitivityIn(BaseModel):
+    problem: ProblemIn
+    criterion: int = Field(ge=0)
+
+
+class WeightSensitivityStep(BaseModel):
+    weight: float
+    class_counts: list[int]
+
+
+class WeightSensitivityOut(BaseModel):
+    criterion: str
+    current_weight: float
+    steps: list[WeightSensitivityStep]
+
+
+class PdaAssignment(BaseModel):
+    alternative: int = Field(ge=0)
+    class_index: int = Field(ge=0)
+
+
+class PdaIn(BaseModel):
+    problem: ProblemIn
+    assignments: list[PdaAssignment] = Field(min_length=1)
+    learn: Literal["weights", "profiles", "both"] = "both"
+
+
+class PdaOut(BaseModel):
+    weights: list[float]
+    profiles: list[RowIn]
+    predicted: list[int]
+    accuracy: float
+    baseline_accuracy: float
+    matches: int
+    total: int
+    confusion: list[list[int]]
 
 
 class CsvParseOut(BaseModel):

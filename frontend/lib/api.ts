@@ -1,4 +1,4 @@
-import type { Counterfactual, CsvParse, Preset, Problem, Robustness, SolveResult } from "./types";
+import type { Counterfactual, CsvParse, PdaAssignment, PdaResult, Problem, Robustness, SolveResult, WeightSensitivity } from "./types";
 
 const BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
@@ -32,12 +32,14 @@ const post = (path: string, body: unknown, signal?: AbortSignal) =>
 export const api = {
   // acorda o backend (o plano gratuito do Render dorme após 15 minutos sem tráfego)
   wake: () => { fetch(BASE + "/api/health").catch(() => { /* o erro aparece na primeira chamada real */ }); },
-  presets: async (): Promise<Preset[]> => (await call("/api/presets")).json(),
-  preset: async (id: string): Promise<Problem> => (await call(`/api/presets/${id}`)).json(),
   solve: async (p: Problem, signal?: AbortSignal): Promise<SolveResult> => (await post("/api/solve", p, signal)).json(),
   robustness: async (p: Problem, signal?: AbortSignal): Promise<Robustness> => (await post("/api/robustness", p, signal)).json(),
-  counterfactual: async (p: Problem, alternative: number): Promise<Counterfactual> =>
-    (await post("/api/counterfactual", { problem: p, alternative })).json(),
+  counterfactual: async (p: Problem, alternative: number, signal?: AbortSignal): Promise<Counterfactual> =>
+    (await post("/api/counterfactual", { problem: p, alternative }, signal)).json(),
+  weightSensitivity: async (p: Problem, criterion: number, signal?: AbortSignal): Promise<WeightSensitivity> =>
+    (await post("/api/weight-sensitivity", { problem: p, criterion }, signal)).json(),
+  pda: async (p: Problem, assignments: PdaAssignment[], learn: "weights" | "profiles" | "both", signal?: AbortSignal): Promise<PdaResult> =>
+    (await post("/api/pda", { problem: p, assignments, learn }, signal)).json(),
   parseCsv: async (file: File): Promise<CsvParse> => {
     const fd = new FormData();
     fd.append("file", file);

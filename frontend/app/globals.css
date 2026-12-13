@@ -5,8 +5,6 @@
    TYPE Montserrat for Proxima Nova, Bitter for Adelle (large figures)
    LAYOUT site chrome (sticky header, nav, footer), one route per task; workspace with step tabs; phone: menu button, stacked */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#141112);--ink:light-dark(#231F20,#f2efef);--muted:light-dark(#5f595a,#aaa3a4);--red:light-dark(#DB1E2F,#f0394a);--grey:light-dark(#E0E1E0,#3a3435);--panel:light-dark(#f3f3f2,#1d191a);--field:light-dark(#ffffff,#1a1617);--line:var(--grey);--black:#231F20;--onred:#fff}
-:root[data-theme=light]{color-scheme:light}
-:root[data-theme=dark]{color-scheme:dark}
 :root[data-mode=light]{color-scheme:light}
 :root[data-mode=dark]{color-scheme:dark}
 :root[data-mode=hc]{color-scheme:dark;--bg:#000;--ink:#fff;--muted:#f0f0f0;--red:#ff6b78;--grey:#9a9a9a;--panel:#000;--field:#000;--line:#fff;--onred:#000}
@@ -28,10 +26,9 @@ code{font-size:14px;overflow-wrap:anywhere}
 .site{position:sticky;top:0;z-index:20;background:var(--black);color:#fff;border-bottom:4px solid #DB1E2F}
 :root[data-mode=hc] .site{background:#000;border-bottom-color:#fff}
 .site .wrap{display:flex;align-items:center;gap:14px;min-height:64px}
-.logo{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;margin-right:auto}
-.logo i{width:16px;height:16px;background:#DB1E2F;display:block;flex:none}
-.logo b{font-weight:800;font-size:17px;letter-spacing:-.01em}
-.logo span{font-size:12px;color:#bdb8b9;font-weight:600;border-left:1px solid #5a5455;padding-left:10px}
+.logo{display:flex;align-items:center;gap:12px;color:#fff;text-decoration:none;margin-right:auto}
+.logo-cin{height:28px;width:auto;display:block;flex:none}
+.logo b{font-weight:800;font-size:17px;letter-spacing:-.01em;border-left:1px solid #5a5455;padding-left:12px}
 .nav{display:flex;gap:2px}
 .nav a{color:#e9e5e6;text-decoration:none;font-weight:600;font-size:14px;padding:10px 12px;border-radius:999px;white-space:nowrap}
 .nav a:hover{background:#3a3435}
@@ -57,6 +54,8 @@ button.x{min-height:36px;width:36px;padding:0;justify-content:center;border-colo
 button.x:hover{color:var(--red);background:var(--panel)}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
 :root[data-mode=hc] :focus-visible{outline:3px solid #fff;outline-offset:3px}
+.btn:has(:focus-visible){outline:3px solid var(--red);outline-offset:2px}
+:root[data-mode=hc] .btn:has(:focus-visible){outline:3px solid #fff;outline-offset:3px}
 input,select{font:16px var(--font-sans),Montserrat,system-ui,sans-serif;color:var(--ink);background:var(--field);border:1.5px solid var(--grey);border-radius:8px;padding:7px 9px;min-height:40px}
 :root[data-mode=hc] input,:root[data-mode=hc] select{border-color:#fff}
 input[type=number]{width:100%;text-align:right;font-variant-numeric:tabular-nums}
@@ -180,11 +179,17 @@ main{overflow-x:clip}
 .chip{max-width:100%}.chip .cn{overflow:hidden;text-overflow:ellipsis;min-width:0}.chip small{color:var(--muted);font-weight:500;flex-shrink:0}
 .chip.sel{border-color:var(--red);background:var(--red);color:var(--onred)}
 .chip.sel small{color:var(--onred)}
+.chip.diff{border-style:dashed;border-color:var(--red)}
+.diff-m{font-style:normal;font-size:11px;font-weight:700;color:var(--red);flex-shrink:0}
+.chip.sel .diff-m{color:var(--onred)}
+.diff-tag{font-size:11px;font-weight:700;color:var(--red);border:1px dashed var(--red);border-radius:999px;padding:1px 6px}
+.pda-head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-start;justify-content:space-between;margin-bottom:10px}
 .scale{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin:6px 2px 0}
 .rk{display:grid;grid-template-columns:2em minmax(4.5em,11em) minmax(0,1fr) 3.4em auto;gap:6px 10px;align-items:center;font-size:14px}
 .rk>div{display:contents}
 .rk .pos{font-family:var(--font-serif),Bitter,Georgia,serif;font-size:19px;text-align:right}
-.rk .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;font-weight:600}
+.rk .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;font-weight:600;border:0;background:transparent;padding:0;min-height:0;border-radius:4px;font-size:inherit;text-align:left;display:block;width:100%}
+.rk .nm:hover{background:transparent;text-decoration:underline}
 .rk .nm.sel{color:var(--red)}
 .track{height:12px;background:var(--grey);border-radius:6px;overflow:hidden}
 .track i{display:block;height:100%;background:var(--ink);border-radius:6px;transition:width .6s cubic-bezier(.2,.8,.2,1)}
@@ -255,7 +260,7 @@ summary{cursor:pointer;font-weight:700;min-height:32px}
 /* folha A4 (sempre clara) */
 .paper{width:794px;height:1123px;background:#fff;color:#231F20;font:12px/1.45 var(--font-sans),Montserrat,Arial,sans-serif;position:relative;overflow:hidden;padding:0 56px 60px}
 .paper .ph{margin:0 -56px 26px;background:#231F20;color:#fff;height:58px;border-bottom:5px solid #DB1E2F;display:flex;align-items:center;gap:10px;padding:0 56px;font-weight:700;font-size:12px}
-.paper .ph i{width:12px;height:12px;background:#DB1E2F;display:block}
+.paper .ph img{height:28px;width:auto;display:block}
 .paper .ph span{color:#bdb8b9;font-weight:500;margin-left:auto}
 .paper h1{font-size:30px;letter-spacing:-.02em;margin:0 0 6px}
 .paper h2{font-size:15px;margin:22px 0 8px;letter-spacing:-.01em}
@@ -277,13 +282,6 @@ summary{cursor:pointer;font-weight:700;min-height:32px}
 .paper .prule .pd{position:absolute;width:8px;height:8px;border-radius:50%;background:#DB1E2F;margin-left:-4px}
 .paper .prule .pl{position:absolute;font-size:9.5px;font-weight:700;white-space:nowrap;border:1px solid #231F20;border-radius:9px;padding:0 6px;background:#fff;line-height:15px}
 .paper .prule .ps{position:absolute;width:1px;background:#231F20}
-.paper .headline{font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:4px 0 8px}
-.paper .fc{border:1.5px solid #E0E1E0;border-radius:10px;padding:12px 14px;margin-bottom:12px;break-inside:avoid}
-.paper .fc .top{display:flex;align-items:center;gap:10px;margin-bottom:6px}
-.paper .fc .top b{font-size:16px}
-.paper .fc .top .pill{font-size:10px}
-.paper .fc .top em{margin-left:auto;font-style:normal;font-family:var(--font-serif),Bitter,Georgia,serif;font-size:18px}
-.paper .fc ul{margin:6px 0 0;padding-left:16px;font-size:11px}
 .paper .red{color:#DB1E2F}
 /* rodapé */
 .foot{background:var(--black);color:#d9d4d5;font-size:14px;padding:40px 0 22px;margin-top:20px}
@@ -305,7 +303,7 @@ summary{cursor:pointer;font-weight:700;min-height:32px}
 @keyframes travel{0%{left:4%}100%{left:calc(96% - 17px)}}
 @media(prefers-reduced-motion:no-preference){.pipe .tok{animation:travel 6s cubic-bezier(.65,0,.35,1) infinite alternate}}
 @media(prefers-reduced-motion:reduce){*,*::before{transition:none!important;animation:none!important}}
-@media(max-width:1080px){.nav a{padding:10px 9px;font-size:13px}.logo span{display:none}}
+@media(max-width:1080px){.nav a{padding:10px 9px;font-size:13px}.logo-cin{height:24px}.logo b{font-size:15px;padding-left:10px}}
 @media(max-width:900px){.burger{display:inline-flex}.nav{display:none;position:absolute;left:0;right:0;top:100%;background:var(--black);flex-direction:column;padding:8px max(4vw,16px) 16px;border-bottom:4px solid #DB1E2F}.nav.open{display:flex}.nav a{font-size:16px;padding:12px}.hero .wrap,.paper-band .wrap,.res-grid,.grid2,.data-grid,.tpl-grid{grid-template-columns:minmax(0,1fr)}.feat,.steps3{grid-template-columns:minmax(0,1fr)}.foot .cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media(max-width:700px){.pipe{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pipe::before,.pipe .tok{display:none}.subnav{top:68px}}
 @media(max-width:600px){table{font-size:13px}th,td{padding:5px 3px}.rk{grid-template-columns:1.8em minmax(4em,9em) minmax(0,1fr) 3em}.rk .ranks{display:none}.bin{min-height:auto}.theme>button span{display:none}}

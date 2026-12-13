@@ -1,7 +1,7 @@
 "use client";
 // Relatório completo: prévia em páginas A4 e exportação (PDF e CSV pela API).
 import Link from "next/link";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { SlowNote, BusyNote, ErrorBox, Sk } from "@/components/Work";
 import { api, ApiError, saveBlob } from "@/lib/api";
 import { pname, toProblem } from "@/lib/mm";
@@ -9,10 +9,11 @@ import { tplFull } from "@/lib/report";
 import { useProblem } from "@/lib/store";
 
 export default function Relatorios() {
-  const { R, Rst, st, status, err, warn, retry, say, ready } = useProblem();
+  const { R, Rst, st, status, err, warn, retry, say, ready, rob, setRobActive } = useProblem();
   const [busy, setBusy] = useState<"" | "pdf" | "res" | "in">("");
   const box = useRef<HTMLDivElement>(null);
-  const pages = useMemo(() => (R ? tplFull(R, Rst) : null), [R, Rst]);
+  useEffect(() => { setRobActive(true); return () => setRobActive(false); }, [setRobActive]);
+  const pages = useMemo(() => (R ? tplFull(R, Rst, rob.data) : null), [R, Rst, rob.data]);
 
   useLayoutEffect(() => {
     const el = box.current; if (!el) return;
@@ -56,6 +57,7 @@ export default function Relatorios() {
                 <li><b>Resultado</b>: ranking com y (RS), z (RP), u (FMF), δ* e δ</li>
                 <li><b>Dados de entrada</b>: critérios, pesos, domínios e perfis</li>
                 <li><b>Cálculo</b> passo a passo da matriz V = [X ; P]</li>
+                <li><b>Robustez</b>: reversão de ranking e sensibilidade dos perfis</li>
                 <li><b>Método</b>, referências e equipe</li>
               </ol>
             </div>
