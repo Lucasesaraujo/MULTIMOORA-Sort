@@ -15,7 +15,8 @@ sempre do melhor para o pior.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from math import prod
+from math import floor, log10, prod
+from random import Random
 from typing import Literal, Sequence
 
 TOL = 1e-12
@@ -55,6 +56,8 @@ class Problem:
 # ---------------------------------------------------------------- passos 1-3
 def norm_weights(criteria: Sequence[Criterion]) -> list[float]:
     """Pesos divididos pela soma; negativos viram 0; soma zero vira pesos iguais."""
+    if not criteria:
+        return []
     w = [max(0.0, float(c.weight or 0.0)) for c in criteria]
     s = sum(w)
     return [x / s for x in w] if s > 0 else [1.0 / len(criteria)] * len(criteria)
@@ -107,7 +110,17 @@ def rank_of(vals: Sequence[float], higher: bool) -> list[int]:
 
 def mat_sq(M: Matrix) -> Matrix:
     m = len(M)
-    return [[sum(M[i][k] * M[k][j] for k in range(m)) for j in range(m)] for i in range(m)]
+    out = [[0] * m for _ in range(m)]
+    for i in range(m):
+        mi = M[i]
+        oi = out[i]
+        for k in range(m):
+            vik = mi[k]
+            if vik:
+                mk = M[k]
+                for j in range(m):
+                    oi[j] += vik * mk[j]
+    return out
 
 
 @dataclass
@@ -194,11 +207,19 @@ def shift_profiles(P: Sequence[Row], criteria: Sequence[Criterion], s: float) ->
     return out
 
 
+def _round_domain(val: float, span: float) -> float:
+    if span <= 0:
+        return val
+    dec = max(0, 3 - floor(log10(span)))
+    return round(val, dec)
+
+
 def generate_profiles(criteria: Sequence[Criterion], k: int) -> tuple[list[Row], list[Row]]:
     """Perfis igualmente espaçados no domínio: k − 1 limites e k centrais, do melhor para o pior."""
     def at(q: float) -> tuple[float, ...]:
         return tuple(
-            float(f"{(c.min + (c.max - c.min) * q) if c.type == 'benefit' else (c.max - (c.max - c.min) * q):.4g}")
+            _round_domain((c.min + (c.max - c.min) * q) if c.type == "benefit" else (c.max - (c.max - c.min) * q),
+                          c.max - c.min)
             for c in criteria
         )
     boundary = [Row(f"p{h + 1}", at(1 - (h + 1) / k)) for h in range(k - 1)]
@@ -272,6 +293,17 @@ def solve(p: Problem) -> Solution:
     return Solution(w, P, G, dp, cls, cls_paper, pair, order, n)
 
 
+def _classes_only(p: Problem) -> list[int]:
+    """Atalho para testes de robustez/contrafactual: evita core() O(m²) no modo par a par."""
+    if p.rule == "pairwise":
+        w = norm_weights(p.criteria)
+        P = shift_profiles(p.profiles, p.criteria, p.shift)
+        X = [normalize_row(a.values, p.criteria) for a in p.alternatives]
+        PR = [normalize_row(r.values, p.criteria) for r in P]
+        return _pairwise(X, PR, w, p.variant)[1]
+    return solve(p).classes
+
+
 # ---------------------------------------------------------------- robustez e explicação
 @dataclass
 class ReversalChange:
@@ -288,13 +320,13 @@ class Reversal:
 
 def reversal(p: Problem) -> Reversal:
     """Remove cada alternativa e inclui uma ideal e uma anti-ideal; conta classes que mudaram."""
-    base = solve(p).classes
+    base = _classes_only(p)
     out = Reversal(0, 0, [])
     for r, a in enumerate(p.alternatives):
         alts = tuple(x for i, x in enumerate(p.alternatives) if i != r)
         if not alts:
             continue
-        c = solve(replace(p, alternatives=alts)).classes
+        c = _classes_only(replace(p, alternatives=alts))
         out.scenarios += 1
         idx = [i for i in range(len(p.alternatives)) if i != r]
         ch = [(i, base[i], c[k]) for k, i in enumerate(idx) if base[i] != c[k]]
@@ -304,7 +336,7 @@ def reversal(p: Problem) -> Reversal:
     for label, pick in (("ideal", lambda c: c.max if c.type == "benefit" else c.min),
                         ("anti-ideal", lambda c: c.min if c.type == "benefit" else c.max)):
         extra = Row(label, tuple(pick(c) for c in p.criteria))
-        c = solve(replace(p, alternatives=p.alternatives + (extra,))).classes
+        c = _classes_only(replace(p, alternatives=p.alternatives + (extra,)))
         out.scenarios += 1
         ch = [(i, base[i], c[i]) for i in range(len(p.alternatives)) if base[i] != c[i]]
         if ch:
@@ -321,7 +353,7 @@ def sensitivity(p: Problem, steps: Sequence[float] = SHIFT_STEPS) -> list[tuple[
     k = len(p.profiles) + 1 if p.variant == "B" else len(p.profiles)
     out = []
     for s in steps:
-        cls = solve(replace(p, shift=s)).classes
+        cls = _classes_only(replace(p, shift=s))
         out.append((s, [cls.count(h) for h in range(k)]))
     return out
 
@@ -330,37 +362,274 @@ def sensitivity(p: Problem, steps: Sequence[float] = SHIFT_STEPS) -> list[tuple[
 class Counterfactual:
     criterion: int
     target: float | None  # None: mudar só este critério não basta (ou já está no melhor valor)
+    target_class: int | None = None
 
 
-def counterfactual(p: Problem, i: int, iterations: int = 36) -> list[Counterfactual] | None:
+def counterfactual(p: Problem, i: int, iterations: int = 36, base: int | None = None) -> list[Counterfactual] | None:
     """Menor mudança num único critério, dentro do domínio, que leva i à classe melhor vizinha."""
-    base = solve(p).classes[i]
+    if base is None:
+        base = _classes_only(p)[i]
     if base == 0:
         return None
+    pair_ctx = None
+    if p.rule == "pairwise":
+        w = norm_weights(p.criteria)
+        P = shift_profiles(p.profiles, p.criteria, p.shift)
+        PR = [normalize_row(r.values, p.criteria) for r in P]
+        pair_ctx = (w, PR)
     out = []
     for j, c in enumerate(p.criteria):
         x = p.alternatives[i].values[j]
         lim = c.max if c.type == "benefit" else c.min
         if (lim <= x) if c.type == "benefit" else (lim >= x):
-            out.append(Counterfactual(j, None))
+            out.append(Counterfactual(j, None, None))
             continue
 
-        def improves(v: float) -> bool:
+        def class_at(v: float) -> int:
+            mod_vals = tuple(v if jj == j else q for jj, q in enumerate(p.alternatives[i].values))
+            if pair_ctx is not None:
+                w, PR = pair_ctx
+                return _pairwise([normalize_row(mod_vals, p.criteria)], PR, w, p.variant)[1][0]
             alts = tuple(
-                Row(a.name, tuple(v if jj == j else q for jj, q in enumerate(a.values))) if k == i else a
+                Row(a.name, mod_vals) if k == i else a
                 for k, a in enumerate(p.alternatives)
             )
-            return solve(replace(p, alternatives=alts)).classes[i] < base
+            return _classes_only(replace(p, alternatives=alts))[i]
 
-        if not improves(lim):
-            out.append(Counterfactual(j, None))
+        if class_at(lim) >= base:
+            out.append(Counterfactual(j, None, None))
             continue
         lo, hi = x, lim
         for _ in range(iterations):
             mid = (lo + hi) / 2
-            if improves(mid):
+            if class_at(mid) < base:
                 hi = mid
             else:
                 lo = mid
-        out.append(Counterfactual(j, hi))
+        out.append(Counterfactual(j, hi, class_at(hi)))
     return out
+
+
+def counterfactual_multi(p: Problem, i: int, iterations: int = 36,
+                       base: int | None = None) -> tuple[list[tuple[int, float]], int] | None:
+    """Menor mudança conjunta proporcional rumo ao ideal que leva i a uma classe melhor."""
+    if base is None:
+        base = _classes_only(p)[i]
+    if base == 0:
+        return None
+    w = norm_weights(p.criteria)
+    orig = p.alternatives[i].values
+    lims = [c.max if c.type == "benefit" else c.min for c in p.criteria]
+    eligible = [
+        j for j, c in enumerate(p.criteria)
+        if w[j] > 0 and ((lims[j] > orig[j]) if c.type == "benefit" else (lims[j] < orig[j]))
+    ]
+    if not eligible:
+        return None
+    elig_set = set(eligible)
+    pair_ctx = None
+    if p.rule == "pairwise":
+        P = shift_profiles(p.profiles, p.criteria, p.shift)
+        PR = [normalize_row(r.values, p.criteria) for r in P]
+        pair_ctx = (w, PR)
+
+    def vals_at(t: float) -> tuple[float, ...]:
+        return tuple(orig[j] + t * (lims[j] - orig[j]) if j in elig_set else orig[j] for j in range(len(p.criteria)))
+
+    def class_at(t: float) -> int:
+        mod = vals_at(t)
+        if pair_ctx is not None:
+            pw, PR = pair_ctx
+            return _pairwise([normalize_row(mod, p.criteria)], PR, pw, p.variant)[1][0]
+        alts = tuple(Row(a.name, mod) if k == i else a for k, a in enumerate(p.alternatives))
+        return _classes_only(replace(p, alternatives=alts))[i]
+
+    if class_at(1.0) >= base:
+        return None
+    lo, hi = 0.0, 1.0
+    for _ in range(iterations):
+        mid = (lo + hi) / 2
+        if class_at(mid) < base:
+            hi = mid
+        else:
+            lo = mid
+    final_vals = vals_at(hi)
+    return [(j, final_vals[j]) for j in eligible], class_at(hi)
+
+
+WEIGHT_STEPS = (0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0)
+
+
+def weight_sensitivity(p: Problem, criterion: int,
+                       steps: Sequence[float] = WEIGHT_STEPS) -> list[tuple[float, list[int]]]:
+    """Contagem de alternativas por classe ao variar o peso de um critério e renormalizar os demais."""
+    k = len(p.profiles) + 1 if p.variant == "B" else len(p.profiles)
+    if len(p.criteria) == 1:
+        cls = _classes_only(p)
+        return [(1.0, [cls.count(h) for h in range(k)])]
+    w0 = norm_weights(p.criteria)
+    other_sum = sum(w for j, w in enumerate(w0) if j != criterion)
+    n_other = len(p.criteria) - 1
+    out = []
+    for wt in steps:
+        rem = max(0.0, 1.0 - wt)
+        new_crit = tuple(
+            replace(c, weight=(wt if j == criterion else (w0[j] / other_sum * rem if other_sum > 0 else rem / n_other)))
+            for j, c in enumerate(p.criteria)
+        )
+        cls = _classes_only(replace(p, criteria=new_crit))
+        out.append((wt, [cls.count(h) for h in range(k)]))
+    return out
+
+
+@dataclass
+class PdaResult:
+    weights: list[float]
+    profiles: list[Row]
+    predicted: list[int]
+    accuracy: float
+    matches: int
+    total: int
+    baseline_accuracy: float
+
+
+def pda(p: Problem, assignments: dict[int, int], learn: Literal["weights", "profiles", "both"] = "both",
+        generations: int = 36, pop_size: int = 24, seed: int = 42) -> PdaResult:
+    """Desagregação de preferências (PDA) via algoritmo evolutivo para ajustar pesos e/ou perfis."""
+    if not assignments:
+        raise ValueError("informe ao menos 1 alternativa de referência")
+    n_crit = len(p.criteria)
+    n_prof = len(p.profiles)
+    if p.rule == "paper" and len(p.alternatives) > 40:
+        generations = min(generations, 18)
+        pop_size = min(pop_size, 14)
+
+    base_w = norm_weights(p.criteria)
+    base_q = [normalize_row(r.values, p.criteria) for r in p.profiles]
+    # garante Suposição 5 decrescente no baseline
+    for j in range(n_crit):
+        for h in range(1, n_prof):
+            if base_q[h][j] > base_q[h - 1][j]:
+                base_q[h][j] = base_q[h - 1][j]
+
+    def decode_profiles(q_mat: list[list[float]]) -> tuple[Row, ...]:
+        rows = []
+        for h, r in enumerate(p.profiles):
+            vals = []
+            for j, c in enumerate(p.criteria):
+                span = c.max - c.min
+                q = min(1.0, max(0.0, q_mat[h][j]))
+                raw = (c.min + span * q) if c.type == "benefit" else (c.max - span * q)
+                vals.append(_round_domain(raw, span))
+            rows.append(Row(r.name, tuple(vals)))
+        return tuple(rows)
+
+    def normalize_ind(w: list[float], q: list[list[float]]) -> tuple[list[float], list[list[float]]]:
+        nw = [max(0.0, x) for x in w]
+        sw = sum(nw)
+        nw = [x / sw for x in nw] if sw > 0 else [1.0 / n_crit] * n_crit
+        nq = [[min(1.0, max(0.0, row[j])) for j in range(n_crit)] for row in q]
+        for j in range(n_crit):
+            col = sorted((nq[h][j] for h in range(n_prof)), reverse=True)
+            for h in range(n_prof):
+                nq[h][j] = col[h]
+        return nw, nq
+
+    assign_items = list(assignments.items())
+    X_all = [normalize_row(a.values, p.criteria) for a in p.alternatives]
+    X_sub = [X_all[idx] for idx, _ in assign_items]
+
+    def eval_ind(w: list[float], q: list[list[float]]) -> tuple[int, int]:
+        profs = decode_profiles(q)
+        if p.rule == "pairwise":
+            P_sh = shift_profiles(profs, p.criteria, p.shift)
+            PR = [normalize_row(r.values, p.criteria) for r in P_sh]
+            pred_sub = _pairwise(X_sub, PR, w, p.variant)[1]
+            matches = sum(1 for k_idx, (_, tgt) in enumerate(assign_items) if pred_sub[k_idx] == tgt)
+            err = sum(abs(pred_sub[k_idx] - tgt) for k_idx, (_, tgt) in enumerate(assign_items))
+            return matches, -err
+        crit = tuple(replace(c, weight=w[j]) for j, c in enumerate(p.criteria))
+        pred_all = _classes_only(replace(p, criteria=crit, profiles=profs))
+        matches = sum(1 for idx, tgt in assign_items if pred_all[idx] == tgt)
+        err = sum(abs(pred_all[idx] - tgt) for idx, tgt in assign_items)
+        return matches, -err
+
+    base_cls = _classes_only(p)
+    base_matches = sum(1 for idx, tgt in assign_items if base_cls[idx] == tgt)
+    base_acc = base_matches / len(assign_items)
+
+    rng = Random(seed)
+    k_cls = n_prof + 1 if p.variant == "B" else n_prof
+    if p.variant == "B":
+        spaced_rows, _ = generate_profiles(p.criteria, k_cls)
+    else:
+        _, spaced_rows = generate_profiles(p.criteria, k_cls)
+    spaced_q = [normalize_row(r.values, p.criteria) for r in spaced_rows]
+
+    def rand_ind() -> tuple[list[float], list[list[float]]]:
+        w = list(base_w) if learn == "profiles" else [rng.random() + 0.05 for _ in range(n_crit)]
+        if learn == "weights":
+            q = [list(r) for r in base_q]
+        else:
+            q = [[rng.uniform(0.05, 0.95) for _ in range(n_crit)] for _ in range(n_prof)]
+        return normalize_ind(w, q)
+
+    pop: list[tuple[list[float], list[list[float]]]] = [
+        normalize_ind(list(base_w), [list(r) for r in base_q]),
+        normalize_ind([1.0 / n_crit] * n_crit if learn != "profiles" else list(base_w),
+                      [list(r) for r in spaced_q] if learn != "weights" else [list(r) for r in base_q]),
+    ]
+    while len(pop) < pop_size:
+        pop.append(rand_ind())
+
+    scored = sorted(((eval_ind(w, q), w, q) for w, q in pop), key=lambda t: t[0], reverse=True)
+    best_score, best_w, best_q = scored[0]
+
+    for gen in range(generations):
+        if best_score[0] == len(assign_items):
+            break
+        scale = max(0.04, 0.25 * (1.0 - gen / max(1, generations)))
+        next_pop: list[tuple[list[float], list[list[float]]]] = [(best_w, best_q)]
+        if len(scored) > 1:
+            next_pop.append((scored[1][1], scored[1][2]))
+
+        def pick() -> tuple[list[float], list[list[float]]]:
+            cand = rng.sample(scored, k=min(3, len(scored)))
+            win = max(cand, key=lambda t: t[0])
+            return win[1], win[2]
+
+        while len(next_pop) < pop_size:
+            w1, q1 = pick()
+            w2, q2 = pick()
+            alpha = rng.random()
+            cw = list(base_w) if learn == "profiles" else [alpha * a + (1.0 - alpha) * b for a, b in zip(w1, w2)]
+            if learn == "weights":
+                cq = [list(r) for r in base_q]
+            else:
+                cq = [[alpha * q1[h][j] + (1.0 - alpha) * q2[h][j] for j in range(n_crit)] for h in range(n_prof)]
+            if learn != "profiles":
+                cw = [max(0.0, x + rng.gauss(0.0, scale)) if rng.random() < 0.6 else x for x in cw]
+            if learn != "weights":
+                for h in range(n_prof):
+                    for j in range(n_crit):
+                        if rng.random() < 0.6:
+                            cq[h][j] += rng.gauss(0.0, scale)
+            next_pop.append(normalize_ind(cw, cq))
+        scored = sorted(((eval_ind(w, q), w, q) for w, q in next_pop), key=lambda t: t[0], reverse=True)
+        if scored[0][0] > best_score:
+            best_score, best_w, best_q = scored[0]
+
+    final_profs = decode_profiles(best_q)
+    final_crit = tuple(replace(c, weight=best_w[j]) for j, c in enumerate(p.criteria))
+    final_prob = replace(p, criteria=final_crit, profiles=final_profs)
+    predicted = _classes_only(final_prob)
+    final_matches = sum(1 for idx, tgt in assign_items if predicted[idx] == tgt)
+    return PdaResult(
+        weights=best_w,
+        profiles=list(final_profs),
+        predicted=predicted,
+        accuracy=final_matches / len(assign_items),
+        matches=final_matches,
+        total=len(assign_items),
+        baseline_accuracy=base_acc,
+    )

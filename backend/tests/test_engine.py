@@ -86,3 +86,51 @@ def test_counterfactual_h2():
 def test_sensitivity_has_nine_steps_and_baseline():
     sens = E.sensitivity(prob())
     assert len(sens) == 9 and sens[4] == (0.0, [1, 2, 1])
+
+
+def test_generate_profiles_high_offset_domain_distinct():
+    c = (E.Criterion("Ano", "benefit", 1.0, 2020.0, 2025.0),)
+    boundary, central = E.generate_profiles(c, 4)
+    b_vals = [r.values[0] for r in boundary]
+    c_vals = [r.values[0] for r in central]
+    assert len(set(b_vals)) == 3 and b_vals == sorted(b_vals, reverse=True)
+    assert len(set(c_vals)) == 4 and c_vals == sorted(c_vals, reverse=True)
+
+
+def test_counterfactual_pairwise_and_target_class():
+    p = prob(rule="pairwise")
+    cf = E.counterfactual(p, 1)
+    assert cf is not None
+    reached = [item for item in cf if item.target is not None]
+    assert reached
+    for item in reached:
+        assert item.target_class == 0
+        mod = E.Row(H[1].name, tuple(item.target if j == item.criterion else v for j, v in enumerate(H[1].values)))
+        alts = tuple(mod if k == 1 else a for k, a in enumerate(H))
+        assert E.solve(E.Problem(p.criteria, alts, p.profiles, rule="pairwise")).classes[1] == item.target_class
+
+
+def test_counterfactual_multi_when_single_not_enough():
+    c = (E.Criterion("C1", "benefit", 0.5, 0, 100), E.Criterion("C2", "benefit", 0.5, 0, 100))
+    alts = (E.Row("A1", (10, 10)), E.Row("A2", (90, 90)))
+    prof = (E.Row("p1", (80, 80)),)
+    p = E.Problem(c, alts, prof, rule="pairwise")
+    single = E.counterfactual(p, 0)
+    assert single is not None and all(x.target is None for x in single)
+    multi = E.counterfactual_multi(p, 0)
+    assert multi is not None
+    pts, reached = multi
+    assert reached == 0 and len(pts) == 2
+
+
+def test_weight_sensitivity_and_pda_monotone_profiles():
+    ws = E.weight_sensitivity(prob(), 0)
+    assert len(ws) == 11 and ws[0][0] == 0.0 and ws[-1][0] == 1.0
+    p = prob()
+    assignments = {0: 0, 1: 1, 2: 0, 3: 2}
+    res = E.pda(p, assignments, learn="both")
+    assert res.accuracy >= res.baseline_accuracy
+    assert pytest.approx(sum(res.weights), abs=1e-9) == 1.0
+    for h in range(1, len(res.profiles)):
+        for j in range(len(p.criteria)):
+            assert res.profiles[h].values[j] <= res.profiles[h - 1].values[j]

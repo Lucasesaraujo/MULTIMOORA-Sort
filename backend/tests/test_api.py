@@ -13,7 +13,7 @@ def hosp():
 def test_health_and_presets():
     assert client.get("/api/health").json()["status"] == "ok"
     ids = [p["id"] for p in client.get("/api/presets").json()]
-    assert ids == ["hospitais-b", "hospitais-c", "fornecedores"]
+    assert ids == ["hospitais-b", "hospitais-c", "fornecedores", "startups"]
     assert client.get("/api/presets/nao-existe").status_code == 404
 
 
@@ -111,3 +111,128 @@ def test_exports():
     assert r.headers["content-disposition"].endswith('resultados.csv"') and "H1" in r.text
     r = client.post("/api/export/pdf", json=hosp())
     assert r.status_code == 200 and r.content[:4] == b"%PDF" and len(r.content) > 5000
+
+
+def test_all_presets_solve():
+    for preset in client.get("/api/presets").json():
+        p = client.get(f"/api/presets/{preset['id']}").json()
+        r = client.post("/api/solve", json=p)
+        assert r.status_code == 200
+
+
+def test_whitespace_names_rejected():
+    p = hosp()
+    p["classes"] = ["   ", "Média", "Baixa"]
+    assert client.post("/api/solve", json=p).status_code == 422
+
+
+def test_pdf_xml_escaping_many_alts_many_criteria_and_pairwise():
+    p = hosp()
+    p["name"] = "Teste & <para> <b>unclosed"
+    p["alternatives"][0]["name"] = "H1 & <font color='red'>X"
+    p["classes"][0] = "Alta & <tag>"
+    p["options"]["rule"] = "pairwise"
+    r = client.post("/api/export/pdf", json=p)
+    assert r.status_code == 200 and r.content[:4] == b"%PDF"
+
+    p_many = hosp()
+    p_many["alternatives"] = [{"name": f"Alt Longa {i}", "values": [50, 50, 50]} for i in range(60)]
+    r_many = client.post("/api/export/pdf", json=p_many)
+    assert r_many.status_code == 200 and r_many.content[:4] == b"%PDF"
+
+    p_wide = hosp()
+    p_wide["criteria"] = [{"name": f"C{j}", "type": "benefit", "weight": 1, "min": 0, "max": 100} for j in range(30)]
+    p_wide["alternatives"] = [{"name": f"A{i}", "values": [50] * 30} for i in range(3)]
+    p_wide["boundary_profiles"] = []
+    p_wide["central_profiles"] = []
+    r_wide = client.post("/api/export/pdf", json=p_wide)
+    assert r_wide.status_code == 200 and r_wide.content[:4] == b"%PDF"
+
+
+def test_csv_edge_cases_and_sanitization():
+    for bad_csv in (
+        "nome,A,B\n#limite:p1,10,abc\n#limite:p2,5,5\nx,1,2\n",
+        "nome,A,B\n#min,0,0\n#max,10,10\nx,inf,2\n",
+        "nome,A,B\n#min,10,0\n#max,5,10\nx,6,2\n",
+        "nome,A,B\n#classes,Unica\nx,1,2\n",
+    ):
+        r = client.post("/api/csv/parse", files={"file": ("bad.csv", bad_csv.encode(), "text/csv")})
+        assert r.status_code == 422
+
+    # Semicolon with dot decimal should not multiply by 10
+    semi_dot = "nome;A;B\n#peso;0.4;0.6\nx;10;20\n"
+    r_semi = client.post("/api/csv/parse", files={"file": ("sd.csv", semi_dot.encode(), "text/csv")})
+    assert r_semi.status_code == 200
+    assert r_semi.json()["problem"]["criteria"][0]["weight"] == 0.4
+
+    # Quoted multiline name + Latin-1 encoding
+    multiline = 'nome,A,B\n"Linha 1\nLinha 2",10,20\n"Café",30,40\n'.encode("latin-1")
+    r_lat = client.post("/api/csv/parse", files={"file": ("lat.csv", multiline, "text/csv")})
+    assert r_lat.status_code == 200 and len(r_lat.json()["problem"]["alternatives"]) == 2
+
+    # >1 MB returns 413
+    big = ("nome,A\n" + "x,1\n" * 260_000).encode()
+    assert len(big) > 1_000_000
+    assert client.post("/api/csv/parse", files={"file": ("big.csv", big, "text/csv")}).status_code == 413
+
+    # Formula injection neutralized on export (without altering negative numbers)
+    p = hosp()
+    p["alternatives"][0]["name"] = "=CMD|'/C calc'!A0"
+    p["alternatives"][1]["name"] = "+1+1"
+    csv_in = client.post("/api/export/csv?kind=input", json=p).text
+    csv_res = client.post("/api/export/csv?kind=results", json=p).text
+    assert "'=CMD" in csv_in and "'+1+1" in csv_in
+    assert "'=CMD" in csv_res and "'+1+1" in csv_res
+
+
+def test_csv_pydantic_limit_clean_error():
+    many = "nome,A\n" + "".join(f"A{i},{i}\n" for i in range(305))
+    r = client.post("/api/csv/parse", files={"file": ("many.csv", many.encode(), "text/csv")})
+    assert r.status_code == 422
+    assert "errors.pydantic.dev" not in r.json()["detail"]
+
+
+def test_dominance_and_reversal_thresholds():
+    p24 = hosp()
+    p24["alternatives"] = [{"name": f"A{i}", "values": [i % 100, (i * 3) % 100, 50]} for i in range(24)]
+    assert client.post("/api/solve", json=p24).json()["dominance"] is not None  # 24 + 2 = 26 rows
+
+    p25 = hosp()
+    p25["alternatives"] = [{"name": f"A{i}", "values": [i % 100, (i * 3) % 100, 50]} for i in range(25)]
+    assert client.post("/api/solve", json=p25).json()["dominance"] is None      # 25 + 2 = 27 rows
+
+    p151 = hosp()
+    p151["alternatives"] = [{"name": f"A{i}", "values": [i % 100, 50, 50]} for i in range(151)]
+    rob = client.post("/api/robustness", json=p151).json()
+    assert rob["reversal_skipped"] is True and rob["reversal"] == []
+    assert client.post("/api/counterfactual", json={"problem": p151, "alternative": 0}).status_code == 422
+
+
+def test_weight_sensitivity_pda_and_combined_counterfactual():
+    p = hosp()
+    ws = client.post("/api/weight-sensitivity", json={"problem": p, "criterion": 0})
+    assert ws.status_code == 200 and len(ws.json()["steps"]) == 11
+    assert client.post("/api/weight-sensitivity", json={"problem": p, "criterion": 9}).status_code == 422
+
+    pda_res = client.post("/api/pda", json={
+        "problem": p,
+        "assignments": [{"alternative": 0, "class_index": 0}, {"alternative": 1, "class_index": 1},
+                        {"alternative": 2, "class_index": 0}, {"alternative": 3, "class_index": 2}],
+        "learn": "both",
+    })
+    assert pda_res.status_code == 200
+    j = pda_res.json()
+    assert j["accuracy"] >= j["baseline_accuracy"] and len(j["confusion"]) == 3
+
+    p_multi = {
+        "name": "Multi",
+        "criteria": [{"name": "C1", "type": "benefit", "weight": 0.5, "min": 0, "max": 100},
+                     {"name": "C2", "type": "benefit", "weight": 0.5, "min": 0, "max": 100}],
+        "alternatives": [{"name": "A1", "values": [10, 10]}, {"name": "A2", "values": [90, 90]}],
+        "classes": ["Boa", "Ruim"],
+        "boundary_profiles": [{"name": "p1", "values": [80, 80]}],
+        "central_profiles": [{"name": "p1", "values": [85, 85]}, {"name": "p2", "values": [15, 15]}],
+        "options": {"variant": "B", "rule": "pairwise"},
+    }
+    cf = client.post("/api/counterfactual", json={"problem": p_multi, "alternative": 0}).json()
+    assert cf["combined"] is not None and cf["combined_class"] == 0
