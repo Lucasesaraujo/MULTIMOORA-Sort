@@ -14,4 +14,4 @@ services:
       - key: CORS_ORIGINS
         value: https://multimoora-sort.vercel.app,http://localhost:3000
       - key: CORS_ORIGIN_REGEX
-        value: https://multimoora-sort-.*\.vercel\.app
+        value: https://multimoora-sort[a-z0-9-]*\.vercel\.app

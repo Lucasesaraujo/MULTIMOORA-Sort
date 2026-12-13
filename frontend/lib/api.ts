@@ -30,6 +30,8 @@ const post = (path: string, body: unknown, signal?: AbortSignal) =>
   call(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
 
 export const api = {
+  // acorda o backend (o plano gratuito do Render dorme após 15 minutos sem tráfego)
+  wake: () => { fetch(BASE + "/api/health").catch(() => { /* o erro aparece na primeira chamada real */ }); },
   presets: async (): Promise<Preset[]> => (await call("/api/presets")).json(),
   preset: async (id: string): Promise<Problem> => (await call(`/api/presets/${id}`)).json(),
   solve: async (p: Problem, signal?: AbortSignal): Promise<SolveResult> => (await post("/api/solve", p, signal)).json(),
